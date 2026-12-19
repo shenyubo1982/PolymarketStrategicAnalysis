@@ -1,0 +1,34 @@
+{
+ "wallets": {
+  "0x0f6f76ced62a911bccef92f50faaff143854d977": {
+   "name": "totoro3miyazaki",
+   "strategy": "单场中价大单",
+   "note": ""
+  },
+  "0x6ac5bb06a9eb05641fd5e82640268b92f3ab4b6e": {
+   "name": "Robloxlegend2008",
+   "strategy": "单场中价大单",
+   "note": ""
+  },
+  "0xad5353afe30c2da57709e2704ef3ccdcf67eef24": {
+   "name": "xtxpleasecallme",
+   "strategy": "长尾No收割",
+   "note": ""
+  },
+  "0xeaab5847277e54bac3b3c63d4306f08208fdb786": {
+   "name": "0xEaab5847277E54bAC3b3c63d4306F08208Fdb7",
+   "strategy": "长尾No收割",
+   "note": ""
+  },
+  "0x2c335066fe58fe9237c3d3dc7b275c2a034a0563": {
+   "name": "0x2c335066FE58fe9237c3d3Dc7b275C2a034a05",
+   "strategy": "做市/扫单bot",
+   "note": ""
+  },
+  "0x821dab0565ebf5b327f51db06223fdcfe01acf16": {
+   "name": "Flaznorp",
+   "strategy": "做市/扫单bot",
+   "note": ""
+  }
+ }
+}

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polymarket 策略观察监控台</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --surface-3: #2a2a2a;
+    --border: #333333;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --text-muted: #6f6f6f;
+    --series-1: #338ced;   /* bar: 钱包数 */
+    --accent: #338ced;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    --grid: #2c2c2c;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f7f7f7;
+    --surface-3: #efefef;
+    --border: #e2e2e2;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --text-muted: #8a8a8a;
+    --series-1: #257de0;
+    --accent: #257de0;
+    --grid: #e8e8e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-1); color: var(--text-primary);
+         font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 16px 22px 8px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  header .meta { color: var(--text-secondary); font-size: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 9px; border-radius: 999px;
+          background: var(--surface-3); color: var(--text-secondary); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--good); }
+  .dot.warn { background: var(--warning); }
+  .dot.err { background: var(--critical); }
+  .pill.status-ok .dot { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  main { padding: 6px 22px 40px; display: grid; gap: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+  .tile .sub { color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+  .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .card .hint { color: var(--text-secondary); font-size: 12px; margin-bottom: 10px; }
+  .grid2 { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.6fr); gap: 16px; }
+  @media (max-width: 960px) { .grid2 { grid-template-columns: 1fr; } }
+  /* bar chart */
+  .bars { display: grid; gap: 6px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 8px; cursor: default; }
+  .bar-row .name { color: var(--text-secondary); font-size: 12px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { position: relative; height: 18px; }
+  .bar { height: 14px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; transition: width .4s; }
+  .bar-row:hover .bar { filter: brightness(1.15); }
+  .bar-row .val { color: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar-row.active .name { color: var(--text-primary); font-weight: 600; }
+  /* filters */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .filters input, .filters select { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+        border-radius: 6px; padding: 4px 8px; font: inherit; }
+  .filters label { color: var(--text-secondary); font-size: 12px; }
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--surface-3); }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-primary); }
+  .scroll { overflow: auto; max-height: 430px; }
+  .scroll.tall { max-height: 560px; }
+  .muted { color: var(--text-muted); }
+  .empty { color: var(--text-muted); padding: 12px 0; }
+  .side-up { color: var(--good); font-weight: 600; }
+  .side-down { color: var(--critical); font-weight: 600; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: #111; color: #efefef; border: 1px solid #333;
+         border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; max-width: 340px; white-space: normal; }
+  footer { color: var(--text-muted); font-size: 11px; padding: 0 22px 18px; }
+  .btn { background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; font: inherit; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Polymarket 策略观察监控台</h1>
+  <span class="pill" id="conn"><span class="dot ok"></span><span id="conn-text">连接中…</span></span>
+  <span class="meta" id="updated">—</span>
+  <span style="flex:1"></span>
+  <button class="btn" id="theme-btn" title="切换明暗">明/暗</button>
+  <button class="btn" id="refresh-btn" title="立刻跟看一次 watchlist">刷新跟看</button>
+</header>
+
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>策略原型分布</h2>
+      <div class="hint">钱包数（按 16 张排行榜去重后的钱包画像归类）；点一条筛选右侧表格。</div>
+      <div class="bars" id="bars"></div>
+      <div class="hint" style="margin-top:10px" id="bars-note"></div>
+    </section>
+
+    <section class="card">
+      <h2>钱包画像 <span class="muted" id="table-count" style="font-weight:400;font-size:12px"></span></h2>
+      <div class="filters">
+        <input id="q" placeholder="搜索钱包名 / 盘口…" style="min-width:180px">
+        <select id="f-strategy"><option value="">全部原型</option></select>
+        <select id="f-period">
+          <option value="">全部榜单</option>
+          <option value="day">day</option>
+          <option value="week">week</option>
+          <option value="month">month</option>
+          <option value="all">all</option>
+        </select>
+        <label>最低中位单笔 $ <input id="f-min" type="number" min="0" step="100" style="width:90px"></label>
+        <span class="muted" id="scan-progress" style="font-size:12px"></span>
+      </div>
+      <div class="scroll">
+        <table id="wallet-table">
+          <thead><tr>
+            <th>钱包</th><th>原型</th><th class="num">榜单</th><th class="num">PNL $</th><th class="num">成交数</th>
+            <th class="num">笔/时</th><th class="num">中位单笔$</th><th class="num">买%</th><th class="num">买0.95+%</th>
+            <th class="num">买0.3-0.7%</th><th>依据</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Watchlist 新成交</h2>
+      <div class="hint" id="new-trades-hint">最近一次跟看轮询中新出现的成交。</div>
+      <div class="scroll"><table id="new-trades">
+        <thead><tr><th>时间 CST</th><th>钱包</th><th>原型</th><th>方向</th><th>结果</th><th class="num">价格</th><th class="num">股数</th><th class="num">$</th><th>盘口</th></tr></thead>
+        <tbody></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Watchlist 成交流</h2>
+      <div class="hint" id="stream-hint">本次运行累计（最近 300 笔）。</div>
+      <div class="scroll tall"><table id="stream">
+        <thead><tr><th>时间 CST</th><th>钱包</th><th>方向</th><th>结果</th><th class="num">价格</th><th class="num">股数</th><th class="num">$</th><th>盘口</th></tr></thead>
+        <tbody></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>今日体育 0.60–0.80 信号表</h2>
+    <div class="hint" id="signals-hint">来自 sports-signal 最新报告；每日 09:00 自动更新。</div>
+    <div class="scroll"><table id="signals">
+      <thead><tr><th>#</th><th>截止 CST</th><th class="num">剩余h</th><th>类型</th><th>赛事</th><th>盘口</th><th>选项</th><th class="num">bid</th><th class="num">ask</th><th class="num">mid</th><th class="num">24h量$</th><th class="num">总量$</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+</main>
+<footer>只读监控 · 数据：Polymarket Data API v2 / Gamma API · 钱包画像为最近成交样本的规则归类，非完整历史。</footer>
+<div id="tip"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (n, d = 0) => (n === null || n === undefined || isNaN(n)) ? '—' : Number(n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const compact = (n) => { n = Number(n) || 0; if (Math.abs(n) >= 1e9) return (n/1e9).toFixed(2) + 'B'; if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(2) + 'M'; if (Math.abs(n) >= 1e3) return (n/1e3).toFixed(1) + 'K'; return fmt(n); };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let DATA = null, ACTIVE_STRATEGY = '', lastJson = '';
+
+const STRATEGY_ORDER = ['单场中价大单', '方向性买入', '做市/扫单bot', '长尾No收割', '事件重注', '卖出落袋型', '其他', 'no_data'];
+const STRATEGY_LABEL = { '单场中价大单': '单场中价大单', '方向性买入': '方向性买入', '做市/扫单bot': '做市/扫单bot', '长尾No收割': '长尾No收割', '事件重注': '事件重注', '卖出落袋型': '卖出落袋型', '其他': '其他', 'no_data': '无样本' };
+
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; moveTip(e); }
+function moveTip(e) { const pad = 12; let x = e.clientX + pad, y = e.clientY + pad; const r = tip.getBoundingClientRect(); if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+
+function renderTiles(d) {
+  const profs = d.profiles || [];
+  const withData = profs.filter(p => (p.trades || 0) > 0).length;
+  const wl = Object.keys(d.watchlist || {}).length;
+  const lt = d.ledger_totals || { trades: 0, usd: 0 };
+  const stream = (d.trade_stream || []).length;
+  const c = d.counters || {};
+  const tiles = [
+    ['已画像钱包', fmt(profs.length), `其中有成交样本 ${fmt(withData)}`],
+    ['Watchlist 钱包', fmt(wl), '持续跟看新成交'],
+    ['本次跟看累计成交', fmt(lt.trades || 0), `金额 $${compact(lt.usd || 0)}`],
+    ['跟看轮询次数', fmt(c.follow_polls || 0), `最近 ${c.last_follow_utc ? c.last_follow_utc.slice(11, 19) + ' UTC' : '—'}`],
+    ['扫描周期', fmt(c.scan_cycles || 0), `错误 ${fmt(c.errors || 0)}`],
+  ];
+  $('#tiles').innerHTML = tiles.map(t => `<div class="tile"><div class="label">${esc(t[0])}</div><div class="value">${esc(t[1])}</div><div class="sub">${esc(t[2])}</div></div>`).join('');
+}
+
+function renderBars(d) {
+  const profs = d.profiles || [];
+  const counts = {};
+  for (const p of profs) { const k = p.strategy || 'no_data'; counts[k] = (counts[k] || 0) + 1; }
+  const rows = STRATEGY_ORDER.filter(k => counts[k]).map(k => [k, counts[k]]);
+  for (const k of Object.keys(counts)) if (!rows.find(r => r[0] === k)) rows.push([k, counts[k]]);
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  const total = rows.reduce((s, r) => s + r[1], 0) || 1;
+  $('#bars').innerHTML = rows.map(([k, v]) => `
+    <div class="bar-row ${ACTIVE_STRATEGY === k ? 'active' : ''}" data-k="${esc(k)}" role="button" tabindex="0" aria-label="${esc(STRATEGY_LABEL[k] || k)}：${v} 个钱包">
+      <div class="name">${esc(STRATEGY_LABEL[k] || k)}</div>
+      <div class="bar-track"><div class="bar" style="width:${(v / max * 100).toFixed(1)}%"></div></div>
+      <div class="val">${v}</div>
+    </div>`).join('');
+  $('#bars-note').textContent = `共 ${total} 个钱包；一条数据 = 一个钱包（同一钱包可出现在多张榜上，只计一次）。`;
+  document.querySelectorAll('.bar-row').forEach(el => {
+    const k = el.dataset.k, v = counts[k];
+    el.addEventListener('click', () => { ACTIVE_STRATEGY = (ACTIVE_STRATEGY === k) ? '' : k; $('#f-strategy').value = ACTIVE_STRATEGY; renderAll(DATA); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    el.addEventListener('mouseenter', (e) => showTip(e, `<b>${esc(STRATEGY_LABEL[k] || k)}</b><br>钱包数：${v}（${(v / total * 100).toFixed(1)}%）`));
+    el.addEventListener('mousemove', moveTip); el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function fillStrategyOptions(d) {
+  const sel = $('#f-strategy'); const cur = sel.value;
+  const ks = new Set((d.profiles || []).map(p => p.strategy || 'no_data'));
+  sel.innerHTML = '<option value="">全部原型</option>' + [...ks].map(k => `<option value="${esc(k)}">${esc(STRATEGY_LABEL[k] || k)}</option>`).join('');
+  sel.value = ACTIVE_STRATEGY && ks.has(ACTIVE_STRATEGY) ? ACTIVE_STRATEGY : cur;
+}
+
+function renderWallets(d) {
+  const q = $('#q').value.trim().toLowerCase();
+  const fs = $('#f-strategy').value;
+  const fp = $('#f-period').value;
+  const minMed = parseFloat($('#f-min').value) || 0;
+  let rows = (d.profiles || []).filter(p => {
+    if (fs && (p.strategy || 'no_data') !== fs) return false;
+    if (fp && !(p.boards || []).some(b => b.startsWith(fp + '/'))) return false;
+    if ((p.usd_median || 0) < minMed) return false;
+    if (q) {
+      const hay = (String(p.name) + ' ' + (p.top_titles || []).map(t => t[0] || t.title || '').join(' ')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  rows.sort((a, b) => (b.board_pnl || 0) - (a.board_pnl || 0));
+  $('#table-count').textContent = `（${rows.length} / ${(d.profiles || []).length}）`;
+  $('#wallet-table tbody').innerHTML = rows.map(p => `
+    <tr>
+      <td title="${esc(p.user_id)}">${esc(String(p.name).slice(0, 30))}</td>
+      <td><span class="tag">${esc(STRATEGY_LABEL[p.strategy] || p.strategy || '—')}</span></td>
+      <td class="num">${p.board_rank ? '#' + p.board_rank : '—'}</td>
+      <td class="num">${p.board_pnl ? '$' + compact(p.board_pnl) : '—'}</td>
+      <td class="num">${fmt(p.trades)}</td>
+      <td class="num">${p.trades_per_h !== undefined ? fmt(p.trades_per_h, 1) : '—'}</td>
+      <td class="num">${p.usd_median !== undefined ? '$' + fmt(p.usd_median) : '—'}</td>
+      <td class="num">${p.buy_share !== undefined ? fmt(p.buy_share, 0) : '—'}</td>
+      <td class="num">${p.buy_hi_share !== undefined ? fmt(p.buy_hi_share, 0) : '—'}</td>
+      <td class="num">${p.buy_mid_share !== undefined ? fmt(p.buy_mid_share, 0) : '—'}</td>
+      <td class="muted" style="white-space:normal;max-width:260px">${esc(p.evidence || '')}</td>
+    </tr>`).join('') || `<tr><td colspan="11" class="empty">没有匹配的钱包</td></tr>`;
+  const sp = d.scan_progress || {};
+  $('#scan-progress').textContent = sp.wallets ? `扫描：${sp.boards_done || 0}/${sp.boards_total || 16} 张榜，${sp.wallets} 个钱包` : '';
+}
+
+function renderTrades() {
+  const fresh = (DATA.new_trades || []);
+  $('#new-trades tbody').innerHTML = fresh.map(r => `
+    <tr><td>${esc(r.time_cst || '')}</td><td>${esc(String(r.name).slice(0, 22))}</td><td><span class="tag">${esc(STRATEGY_LABEL[r.strategy] || r.strategy || '')}</span></td>
+    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}">${esc(r.side)}</td><td>${esc(String(r.outcome).slice(0, 12))}</td>
+    <td class="num">${Number(r.price).toFixed(3)}</td><td class="num">${fmt(r.size)}</td><td class="num">${fmt(r.usd)}</td>
+    <td style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="9" class="empty">本轮没有新成交</td></tr>`;
+  const stream = (DATA.trade_stream || []).slice().reverse();
+  $('#stream tbody').innerHTML = stream.map(r => `
+    <tr><td>${esc(r.time_cst || '')}</td><td>${esc(String(r.name).slice(0, 22))}</td>
+    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}">${esc(r.side)}</td><td>${esc(String(r.outcome).slice(0, 12))}</td>
+    <td class="num">${Number(r.price).toFixed(3)}</td><td class="num">${fmt(r.size)}</td><td class="num">${fmt(r.usd)}</td>
+    <td style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">暂无成交</td></tr>`;
+  const c = (DATA.counters || {});
+  $('#stream-hint').textContent = `本次运行累计 ${fmt((DATA.ledger_totals || {}).trades || 0)} 笔（显示最近 300 笔）；每 25 秒跟看一次。`;
+}
+
+function renderSignals() {
+  const sig = DATA.signals || [];
+  $('#signals tbody').innerHTML = sig.map(r => `
+    <tr><td>${esc(r.n)}</td><td>${esc(r.end_cst)}</td><td class="num">${esc(r.hours)}</td><td>${esc(r.kind)}</td>
+    <td>${esc(r.event)}</td><td style="white-space:normal;max-width:240px">${esc(r.market)}</td><td>${esc(r.outcome)}</td>
+    <td class="num">${esc(r.bid)}</td><td class="num">${esc(r.ask)}</td><td class="num">${esc(r.mid)}</td>
+    <td class="num">${esc(r.vol24)}</td><td class="num">${esc(r.vol)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">暂无信号表</td></tr>`;
+  $('#signals-hint').textContent = sig.length ? `共 ${sig.length} 条（来自 sports-signal 最新报告）` : '暂无信号表';
+}
+
+function renderAll(d) {
+  renderTiles(d); renderBars(d); renderWallets(d); renderTrades(); renderSignals();
+}
+
+function setConn(ok, text, cls) {
+  const el = $('#conn'); el.className = 'pill ' + (cls || '');
+  el.innerHTML = `<span class="dot ${ok ? 'ok' : 'err'}"></span><span>${esc(text)}</span>`;
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/data', {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const txt = await r.text();
+    DATA = JSON.parse(txt);
+    const gen = DATA.generated_utc || '';
+    $('#updated').textContent = `数据生成 ${gen.replace('T', ' ').replace('Z', ' UTC')} · 服务端 ${(DATA.server_now_utc || '').slice(11, 19)} UTC`;
+    const c = DATA.counters || {};
+    const ok = !c.errors || c.errors === 0 || (c.follow_polls > 0);
+    setConn(true, `运行中 · 轮询 ${fmt(c.follow_polls || 0)} · 扫描 ${fmt(c.scan_cycles || 0)}`, 'status-ok');
+    fillStrategyOptions(DATA);
+    renderAll(DATA);
+  } catch (e) {
+    setConn(false, '连接失败：' + e.message);
+  }
+}
+
+$('#f-strategy').addEventListener('change', (e) => { ACTIVE_STRATEGY = e.target.value; renderAll(DATA); });
+$('#f-period').addEventListener('change', () => renderAll(DATA));
+$('#q').addEventListener('input', () => renderWallets(DATA));
+$('#f-min').addEventListener('input', () => renderWallets(DATA));
+$('#refresh-btn').addEventListener('click', async () => { try { await fetch('/api/refresh'); } catch (e) {} setTimeout(poll, 1500); });
+$('#theme-btn').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+});
+if (matchMedia('(prefers-color-scheme: light)').matches && !document.documentElement.getAttribute('data-theme')) {
+  document.documentElement.setAttribute('data-theme', 'light');
+}
+poll();
+setInterval(poll, 10000);
+</script>
+</body>
+</html>

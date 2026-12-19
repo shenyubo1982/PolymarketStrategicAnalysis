@@ -1,0 +1,16 @@
+# 运行时数据与密钥（不进版本库）
+__pycache__/
+*.pyc
+*.log
+*.tmp
+
+# sports-signal 运行时产物
+skills/sports-signal/ledger.csv
+skills/sports-signal/reports/
+
+# polymarket-observer 运行时产物与凭据
+skills/polymarket-observer/observations.csv
+skills/polymarket-observer/dashboard_data.json
+skills/polymarket-observer/follow_state.json
+skills/polymarket-observer/reports/
+skills/polymarket-observer/traffic-policy.yml
