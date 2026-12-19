@@ -96,7 +96,12 @@
 
   /* ---------- 手机 / 窄屏（<= 760px）：表格变成卡片，单手可读 ---------- */
   @media (max-width: 760px) {
+    html, body { max-width: 100%; overflow-x: hidden; }
     body { font-size: 14px; }
+    main { min-width: 0; }
+    main > *, .grid2 > * { min-width: 0; }
+    .card { min-width: 0; overflow-wrap: anywhere; }
+    .card .hint, .bars-note { overflow-wrap: anywhere; }
     header { padding: 12px 14px 6px; gap: 8px 10px; align-items: center; }
     header h1 { font-size: 16px; flex: 1 1 100%; }
     header .meta { font-size: 11px; flex: 1 1 100%; order: 5; }
@@ -135,7 +140,10 @@
     td.empty { display: block; text-align: left; }
     td.empty::before { content: none; }
     footer { padding: 0 14px 16px; }
+    .more-wrap { display: flex; justify-content: center; padding: 6px 0 2px; }
   }
+  .more-wrap { display: flex; justify-content: center; padding: 10px 0 2px; }
+  .btn.more { min-height: 40px; padding: 8px 22px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -184,6 +192,7 @@
           <tbody></tbody>
         </table>
       </div>
+      <div class="more-wrap" id="wallet-more-wrap" style="display:none"><button class="btn more" id="wallet-more">显示更多</button></div>
     </section>
   </div>
 
@@ -222,6 +231,8 @@ const fmt = (n, d = 0) => (n === null || n === undefined || isNaN(n)) ? '—' : 
 const compact = (n) => { n = Number(n) || 0; if (Math.abs(n) >= 1e9) return (n/1e9).toFixed(2) + 'B'; if (Math.abs(n) >= 1e6) return (n/1e6).toFixed(2) + 'M'; if (Math.abs(n) >= 1e3) return (n/1e3).toFixed(1) + 'K'; return fmt(n); };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let DATA = null, ACTIVE_STRATEGY = '', lastJson = '';
+let WALLET_LIMIT = 30;   // 手机上每次渲染 30 行钱包卡片，点「显示更多」加载；桌面一次显示全部
+const IS_MOBILE = () => matchMedia('(max-width: 760px)').matches;
 
 const STRATEGY_ORDER = ['单场中价大单', '方向性买入', '做市/扫单bot', '长尾No收割', '事件重注', '卖出落袋型', '其他', 'no_data'];
 const STRATEGY_LABEL = { '单场中价大单': '单场中价大单', '方向性买入': '方向性买入', '做市/扫单bot': '做市/扫单bot', '长尾No收割': '长尾No收割', '事件重注': '事件重注', '卖出落袋型': '卖出落袋型', '其他': '其他', 'no_data': '无样本' };
@@ -295,8 +306,13 @@ function renderWallets(d) {
     return true;
   });
   rows.sort((a, b) => (b.board_pnl || 0) - (a.board_pnl || 0));
-  $('#table-count').textContent = `（${rows.length} / ${(d.profiles || []).length}）`;
-  $('#wallet-table tbody').innerHTML = rows.map(p => `
+  const total = rows.length;
+  const shown = IS_MOBILE() ? Math.min(total, WALLET_LIMIT) : total;
+  const page = rows.slice(0, shown);
+  $('#table-count').textContent = `（${shown === total ? total : shown + ' / ' + total} / ${(d.profiles || []).length}）`;
+  $('#wallet-more-wrap').style.display = (shown < total) ? 'flex' : 'none';
+  if (shown < total) $('#wallet-more').textContent = `显示更多（还有 ${total - shown} 个）`;
+  $('#wallet-table tbody').innerHTML = page.map(p => `
     <tr>
       <td class="wallet-name" data-label="钱包" title="${esc(p.user_id)}">${esc(String(p.name).slice(0, 30))}</td>
       <td data-label="原型"><span class="tag">${esc(STRATEGY_LABEL[p.strategy] || p.strategy || '—')}</span></td>
@@ -368,10 +384,14 @@ async function poll() {
   }
 }
 
-$('#f-strategy').addEventListener('change', (e) => { ACTIVE_STRATEGY = e.target.value; renderAll(DATA); });
-$('#f-period').addEventListener('change', () => renderAll(DATA));
-$('#q').addEventListener('input', () => renderWallets(DATA));
-$('#f-min').addEventListener('input', () => renderWallets(DATA));
+$('#f-strategy').addEventListener('change', (e) => { ACTIVE_STRATEGY = e.target.value; WALLET_LIMIT = 30; renderAll(DATA); });
+$('#f-period').addEventListener('change', () => { WALLET_LIMIT = 30; renderAll(DATA); });
+$('#q').addEventListener('input', () => { WALLET_LIMIT = 30; renderWallets(DATA); });
+$('#f-min').addEventListener('input', () => { WALLET_LIMIT = 30; renderWallets(DATA); });
+$('#wallet-more').addEventListener('click', () => { WALLET_LIMIT += 30; renderWallets(DATA); });
+// 旋转屏幕 / 改变窗口宽度时重排（跨过 760px 阈值）
+let wasMobile = IS_MOBILE();
+addEventListener('resize', () => { const m = IS_MOBILE(); if (m !== wasMobile) { wasMobile = m; renderWallets(DATA); } });
 $('#refresh-btn').addEventListener('click', async () => { try { await fetch('/api/refresh'); } catch (e) {} setTimeout(poll, 1500); });
 $('#theme-btn').addEventListener('click', () => {
   const cur = document.documentElement.getAttribute('data-theme') || 'dark';
