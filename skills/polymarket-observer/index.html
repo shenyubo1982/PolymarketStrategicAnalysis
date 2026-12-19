@@ -92,6 +92,50 @@
   footer { color: var(--text-muted); font-size: 11px; padding: 0 22px 18px; }
   .btn { background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; font: inherit; cursor: pointer; }
   .btn:hover { border-color: var(--accent); }
+  .btn { min-height: 32px; }
+
+  /* ---------- 手机 / 窄屏（<= 760px）：表格变成卡片，单手可读 ---------- */
+  @media (max-width: 760px) {
+    body { font-size: 14px; }
+    header { padding: 12px 14px 6px; gap: 8px 10px; align-items: center; }
+    header h1 { font-size: 16px; flex: 1 1 100%; }
+    header .meta { font-size: 11px; flex: 1 1 100%; order: 5; }
+    header .btn { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+    main { padding: 4px 12px 32px; gap: 12px; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .tile { padding: 10px 12px; }
+    .tile .value { font-size: 22px; }
+    .card { padding: 12px; }
+    .card h2 { font-size: 15px; }
+    .grid2 { gap: 12px; }
+    /* 条形图：名字列窄一点，行高加大方便点按 */
+    .bar-row { grid-template-columns: 84px 1fr 34px; min-height: 40px; }
+    .bar-track { height: 16px; }
+    .bar { height: 12px; }
+    /* 筛选器：每个控件独占一行，方便手指操作 */
+    .filters { flex-direction: column; align-items: stretch; gap: 8px; }
+    .filters input, .filters select { width: 100% !important; min-width: 0 !important; min-height: 40px; font-size: 16px; padding: 8px 10px; }
+    .filters label { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+    .filters label input { flex: 1; width: auto !important; }
+    /* 表格改为卡片 */
+    .scroll, .scroll.tall { overflow: visible; max-height: none; }
+    table, thead, tbody, tr, td { display: block; width: 100%; }
+    thead { display: none; }
+    tbody tr { background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px;
+               margin-bottom: 10px; padding: 8px 12px; }
+    tbody tr:hover { background: var(--surface-3); }
+    td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+          padding: 5px 0; border-bottom: 1px solid var(--border); white-space: normal;
+          text-align: right; word-break: break-word; max-width: none !important; }
+    td:last-child { border-bottom: none; }
+    td::before { content: attr(data-label); color: var(--text-secondary); font-size: 12px;
+                 flex: 0 0 auto; text-align: left; white-space: nowrap; }
+    td.num { text-align: right; }
+    td.wallet-name { font-weight: 600; font-size: 15px; }
+    td.empty { display: block; text-align: left; }
+    td.empty::before { content: none; }
+    footer { padding: 0 14px 16px; }
+  }
 </style>
 </head>
 <body>
@@ -254,17 +298,17 @@ function renderWallets(d) {
   $('#table-count').textContent = `（${rows.length} / ${(d.profiles || []).length}）`;
   $('#wallet-table tbody').innerHTML = rows.map(p => `
     <tr>
-      <td title="${esc(p.user_id)}">${esc(String(p.name).slice(0, 30))}</td>
-      <td><span class="tag">${esc(STRATEGY_LABEL[p.strategy] || p.strategy || '—')}</span></td>
-      <td class="num">${p.board_rank ? '#' + p.board_rank : '—'}</td>
-      <td class="num">${p.board_pnl ? '$' + compact(p.board_pnl) : '—'}</td>
-      <td class="num">${fmt(p.trades)}</td>
-      <td class="num">${p.trades_per_h !== undefined ? fmt(p.trades_per_h, 1) : '—'}</td>
-      <td class="num">${p.usd_median !== undefined ? '$' + fmt(p.usd_median) : '—'}</td>
-      <td class="num">${p.buy_share !== undefined ? fmt(p.buy_share, 0) : '—'}</td>
-      <td class="num">${p.buy_hi_share !== undefined ? fmt(p.buy_hi_share, 0) : '—'}</td>
-      <td class="num">${p.buy_mid_share !== undefined ? fmt(p.buy_mid_share, 0) : '—'}</td>
-      <td class="muted" style="white-space:normal;max-width:260px">${esc(p.evidence || '')}</td>
+      <td class="wallet-name" data-label="钱包" title="${esc(p.user_id)}">${esc(String(p.name).slice(0, 30))}</td>
+      <td data-label="原型"><span class="tag">${esc(STRATEGY_LABEL[p.strategy] || p.strategy || '—')}</span></td>
+      <td class="num" data-label="榜单">${p.board_rank ? '#' + p.board_rank : '—'}</td>
+      <td class="num" data-label="PNL">${p.board_pnl ? '$' + compact(p.board_pnl) : '—'}</td>
+      <td class="num" data-label="成交数">${fmt(p.trades)}</td>
+      <td class="num" data-label="笔/时">${p.trades_per_h !== undefined ? fmt(p.trades_per_h, 1) : '—'}</td>
+      <td class="num" data-label="中位单笔">${p.usd_median !== undefined ? '$' + fmt(p.usd_median) : '—'}</td>
+      <td class="num" data-label="买%">${p.buy_share !== undefined ? fmt(p.buy_share, 0) : '—'}</td>
+      <td class="num" data-label="买0.95+%">${p.buy_hi_share !== undefined ? fmt(p.buy_hi_share, 0) : '—'}</td>
+      <td class="num" data-label="买0.3-0.7%">${p.buy_mid_share !== undefined ? fmt(p.buy_mid_share, 0) : '—'}</td>
+      <td class="muted" data-label="依据" style="white-space:normal;max-width:260px">${esc(p.evidence || '')}</td>
     </tr>`).join('') || `<tr><td colspan="11" class="empty">没有匹配的钱包</td></tr>`;
   const sp = d.scan_progress || {};
   $('#scan-progress').textContent = sp.wallets ? `扫描：${sp.boards_done || 0}/${sp.boards_total || 16} 张榜，${sp.wallets} 个钱包` : '';
@@ -273,16 +317,16 @@ function renderWallets(d) {
 function renderTrades() {
   const fresh = (DATA.new_trades || []);
   $('#new-trades tbody').innerHTML = fresh.map(r => `
-    <tr><td>${esc(r.time_cst || '')}</td><td>${esc(String(r.name).slice(0, 22))}</td><td><span class="tag">${esc(STRATEGY_LABEL[r.strategy] || r.strategy || '')}</span></td>
-    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}">${esc(r.side)}</td><td>${esc(String(r.outcome).slice(0, 12))}</td>
-    <td class="num">${Number(r.price).toFixed(3)}</td><td class="num">${fmt(r.size)}</td><td class="num">${fmt(r.usd)}</td>
-    <td style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="9" class="empty">本轮没有新成交</td></tr>`;
+    <tr><td data-label="时间 CST">${esc(r.time_cst || '')}</td><td data-label="钱包">${esc(String(r.name).slice(0, 22))}</td><td data-label="原型"><span class="tag">${esc(STRATEGY_LABEL[r.strategy] || r.strategy || '')}</span></td>
+    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}" data-label="方向">${esc(r.side)}</td><td data-label="结果">${esc(String(r.outcome).slice(0, 12))}</td>
+    <td class="num" data-label="价格">${Number(r.price).toFixed(3)}</td><td class="num" data-label="股数">${fmt(r.size)}</td><td class="num" data-label="$">${fmt(r.usd)}</td>
+    <td data-label="盘口" style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="9" class="empty">本轮没有新成交</td></tr>`;
   const stream = (DATA.trade_stream || []).slice().reverse();
   $('#stream tbody').innerHTML = stream.map(r => `
-    <tr><td>${esc(r.time_cst || '')}</td><td>${esc(String(r.name).slice(0, 22))}</td>
-    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}">${esc(r.side)}</td><td>${esc(String(r.outcome).slice(0, 12))}</td>
-    <td class="num">${Number(r.price).toFixed(3)}</td><td class="num">${fmt(r.size)}</td><td class="num">${fmt(r.usd)}</td>
-    <td style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">暂无成交</td></tr>`;
+    <tr><td data-label="时间 CST">${esc(r.time_cst || '')}</td><td data-label="钱包">${esc(String(r.name).slice(0, 22))}</td>
+    <td class="${r.side === 'BUY' ? 'side-up' : 'side-down'}" data-label="方向">${esc(r.side)}</td><td data-label="结果">${esc(String(r.outcome).slice(0, 12))}</td>
+    <td class="num" data-label="价格">${Number(r.price).toFixed(3)}</td><td class="num" data-label="股数">${fmt(r.size)}</td><td class="num" data-label="$">${fmt(r.usd)}</td>
+    <td data-label="盘口" style="white-space:normal;max-width:240px">${esc(r.title || '')}</td></tr>`).join('') || `<tr><td colspan="8" class="empty">暂无成交</td></tr>`;
   const c = (DATA.counters || {});
   $('#stream-hint').textContent = `本次运行累计 ${fmt((DATA.ledger_totals || {}).trades || 0)} 笔（显示最近 300 笔）；每 25 秒跟看一次。`;
 }
@@ -290,10 +334,10 @@ function renderTrades() {
 function renderSignals() {
   const sig = DATA.signals || [];
   $('#signals tbody').innerHTML = sig.map(r => `
-    <tr><td>${esc(r.n)}</td><td>${esc(r.end_cst)}</td><td class="num">${esc(r.hours)}</td><td>${esc(r.kind)}</td>
-    <td>${esc(r.event)}</td><td style="white-space:normal;max-width:240px">${esc(r.market)}</td><td>${esc(r.outcome)}</td>
-    <td class="num">${esc(r.bid)}</td><td class="num">${esc(r.ask)}</td><td class="num">${esc(r.mid)}</td>
-    <td class="num">${esc(r.vol24)}</td><td class="num">${esc(r.vol)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">暂无信号表</td></tr>`;
+    <tr><td data-label="#">${esc(r.n)}</td><td data-label="截止 CST">${esc(r.end_cst)}</td><td class="num" data-label="剩余h">${esc(r.hours)}</td><td data-label="类型">${esc(r.kind)}</td>
+    <td data-label="赛事">${esc(r.event)}</td><td data-label="盘口" style="white-space:normal;max-width:240px">${esc(r.market)}</td><td data-label="选项">${esc(r.outcome)}</td>
+    <td class="num" data-label="bid">${esc(r.bid)}</td><td class="num" data-label="ask">${esc(r.ask)}</td><td class="num" data-label="mid">${esc(r.mid)}</td>
+    <td class="num" data-label="24h量$">${esc(r.vol24)}</td><td class="num" data-label="总量$">${esc(r.vol)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">暂无信号表</td></tr>`;
   $('#signals-hint').textContent = sig.length ? `共 ${sig.length} 条（来自 sports-signal 最新报告）` : '暂无信号表';
 }
 
