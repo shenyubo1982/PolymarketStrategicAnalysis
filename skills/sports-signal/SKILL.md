@@ -26,7 +26,7 @@
 
 ## 每日流程
 
-1. 运行 `python3 -I /Users/bobo/.orca/bots/claude-polymarket/skills/sports-signal/signal.py`
+1. 运行 `python3 -I /Users/bobo/orca/projects/polymarketStrategicAnalysis/skills/sports-signal/signal.py`
    （打印今日信号表，更新 ledger 并回填已结算项）。
 2. 用 **mcp-tradingview 只读工具**补充背景（只读，不写）：
    - `mcp-tv-get-economic-calendar`：`date_from` 今天、`date_to` +3 天、`min_importance: 1` → 高重要性宏观事件
